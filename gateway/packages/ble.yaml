@@ -1,4 +1,12 @@
 # ── BLE-термометры LYWSD03MMC (прошивка pvvx, формат BTHome v2) ──────────────
+# Объявлены только те термометры, что заведены в термостат (csensor в
+# climate.yaml) — 6 из 8. Два известных MAC'а (гостиная и техпомещение без
+# термостата) из конфига убраны: их никто не читал, а сканер на них работал.
+# Понадобится термостат в этих комнатах — вернуть !include с тем же sid.
+#
+# Датчики в шаблоне помечены internal: true — в HA и в веб-UI их нет
+# (см. templates/ble-thermometer.yaml), наружу торчат только климаты.
+#
 # MAC'и и имена комнат взяты из вывода bluetooth-сканера HA (адаптер hci0).
 # RSSI в комментариях — то, что видит hci0 в Котельной; ESP32 на том же месте
 # увидит примерно столько же (его радио слабее USB-донгла), поэтому запаса до
@@ -40,9 +48,3 @@ sensor:
   - !include
       file: ../templates/ble-thermometer.yaml
       vars: {smac: "A4:C1:38:BB:95:0A", sid: atc_childrens_room_temperature, sname: "ATC Childrens Room Temperature"}
-  - !include
-      file: ../templates/ble-thermometer.yaml
-      vars: {smac: "A4:C1:38:F5:F6:59", sid: atc_tech_room_temperature, sname: "ATC Tech Room Temperature"}
-  - !include
-      file: ../templates/ble-thermometer.yaml
-      vars: {smac: "A4:C1:38:F6:19:41", sid: atc_living_room_temperature, sname: "ATC Living Room Temperature"}
