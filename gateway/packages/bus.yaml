@@ -163,3 +163,26 @@ modbus_controller:
       - binary_sensor.template.publish:
           id: r1_online
           state: ON
+      # Модуль вернулся после аварии -> перепослать последнее скомандованное состояние всех 10 каналов.
+      #
+      # Без этого залипают и комната, и запрос тепла. max_cmd_retries: 0 -> первая же неудача сразу
+      # set_online(false), а он делает clear_tx_queue_for_address(): потерянная запись не повторяется и
+      # никому об этом не сообщается. Термостат вызывает heat_action/idle_action только на СМЕНЕ действия,
+      # а r1_heat_demand — только на переходе, поэтому после возврата связи никто ничего не переотправит,
+      # и реле остаётся в физическом состоянии, не совпадающем с намерением шлюза.
+      #
+      # Вызов только ставит флаг: фактическая запись уйдёт из первого успешного parse_and_publish, когда
+      # last_value уже равен содержимому регистра. Писать прямо здесь нельзя — on_online срабатывает в
+      # начале PollingDevice::on_response(), ДО парсинга, и RMW слил бы по устаревшему значению
+      # (модуль после перезагрузки мог обнулить регистр -> затёрли бы остальные каналы).
+      - lambda: |-
+          id(r1_relay_1).request_resync();
+          id(r1_relay_2).request_resync();
+          id(r1_relay_3).request_resync();
+          id(r1_relay_4).request_resync();
+          id(r1_relay_5).request_resync();
+          id(r1_relay_6).request_resync();
+          id(r1_relay_7).request_resync();
+          id(r1_relay_8).request_resync();
+          id(r1_relay_9).request_resync();
+          id(r1_relay_10).request_resync();

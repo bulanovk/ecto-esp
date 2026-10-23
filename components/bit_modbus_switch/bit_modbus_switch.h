@@ -63,10 +63,24 @@ class BitModbusSwitch final : public Component, public switch_::Switch, public m
   void dump_config() override;
   void parse_and_publish(std::span<const uint8_t> data) override;
 
+  /// Re-send the last commanded state on the next poll response for this register.
+  /// Safe to call from the controller's `on_online`: that trigger runs at the top of PollingDevice::on_response,
+  /// before the switches parse, so the flag is consumed by the very same poll batch -- with last_value already
+  /// equal to what the device holds. If the trigger came from a write reply instead (no parse follows), the flag
+  /// simply waits for the next poll.
+  void request_resync() { this->resync_pending_ = true; }
+
  protected:
   bool assumed_state() override { return false; }
 
   RegisterState *reg_{nullptr};
+  /// Last state this switch commanded, or the first state seen in a poll before any command. Re-sent by
+  /// request_resync(): a module that was offline may have rebooted or dropped frames, and a thermostat only
+  /// re-issues heat_action/idle_action on an action *change*, so nothing else would ever correct the relay.
+  bool desired_{false};
+  bool has_desired_{false};
+  /// Set by request_resync(), cleared by the next parse_and_publish that schedules the re-send.
+  bool resync_pending_{false};
   /// false -> FC 0x06 (Write Single Register), true -> FC 0x10 (Write Multiple Registers, one register).
   /// The ectoControl relay blocks answer only FC 0x10 (see docs/baud-proxy-design.md §6), so the relay
   /// switches set this true; the stock switch's default is false and is kept here for parity.

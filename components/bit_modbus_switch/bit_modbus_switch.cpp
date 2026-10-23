@@ -15,9 +15,17 @@ RegisterState *get_register_state(uint16_t address) {
 
 void BitModbusSwitch::setup() {
   this->reg_ = get_register_state(this->write_address());
+  // Arm one re-send for the first poll response. A command issued before this register was ever read is
+  // refused ("value unknown yet") and would otherwise never be retried. Switches that were not commanded
+  // seed desired_ from that same response, so write_state() sees no change and stays silent for them.
+  this->resync_pending_ = true;
 }
 
 void BitModbusSwitch::write_state(bool state) {
+  // Record the intent before any early return: a write refused or lost while the module is offline must still
+  // be re-sent once it answers again (see request_resync()).
+  this->desired_ = state;
+  this->has_desired_ = true;
   if (this->reg_ == nullptr)
     this->reg_ = get_register_state(this->write_address());
   LockGuard guard(this->reg_->mutex);
@@ -58,11 +66,31 @@ void BitModbusSwitch::write_state(bool state) {
 void BitModbusSwitch::parse_and_publish(std::span<const uint8_t> data) {
   if (this->reg_ == nullptr)
     this->reg_ = get_register_state(this->write_address());
-  LockGuard guard(this->reg_->mutex);
   const uint16_t value = modbus::helpers::get_data<uint16_t>(data.data(), this->offset);
-  this->reg_->last_value = value;
-  this->reg_->known = true;
-  this->publish_state(value & this->bitmask);
+  {
+    // publish_state() is deliberately outside the lock: it runs subscriber callbacks (API, web server,
+    // automations), and any of them reaching write_state() would deadlock on this same non-recursive mutex.
+    LockGuard guard(this->reg_->mutex);
+    this->reg_->last_value = value;
+    this->reg_->known = true;
+  }
+  const bool state = (value & this->bitmask) != 0;
+  // Before the first command the hardware is the only evidence of what this switch last "commanded" (boot
+  // restore, or a panel button pressed while we were not looking). Without seeding, request_resync() would
+  // force a stale default over it.
+  if (!this->has_desired_) {
+    this->desired_ = state;
+    this->has_desired_ = true;
+  }
+  this->publish_state(state);
+  if (this->resync_pending_) {
+    this->resync_pending_ = false;
+    // Deferred to the next loop on purpose: every switch on this register parses the SAME response, and each
+    // one resets last_value to it. Re-sending inline would let the next switch's merge drop this one's
+    // optimistic update, so the queued frames would each carry a single bit and the last would undo the rest.
+    // By the next loop all of them are parsed and last_value is stable, so the merges accumulate correctly.
+    this->set_timeout(0, [this]() { this->write_state(this->desired_); });
+  }
 }
 
 void BitModbusSwitch::dump_config() {
