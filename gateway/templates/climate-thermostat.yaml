@@ -30,8 +30,11 @@ id: ${cid}
 name: "${cname}"
 sensor: ${csensor}
 min_idle_time: 1s
-heat_deadband: 0.1
-heat_overrun: 0.1
+# Гистерезис выключен: греть при t <= уставки, снимать при t >= уставки.
+# Демпфирование — только min_idle_time (1 с), поэтому реле будет следовать
+# за каждым шагом BLE-датчика (0.1 °C) вокруг уставки.
+heat_deadband: 0
+heat_overrun: 0
 # Обязательные ключи схемы при heat_action (climate.py, validate_thermostat).
 # 0s = минимум; внутри ESPHome всё равно поднимает до 1 с
 # (set_timer_duration_in_sec_, min_timer_duration_ = 1).
