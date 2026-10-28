@@ -69,3 +69,40 @@ climate:
         cname: "Hall Climate"
         csensor: atc_hall_temperature
         crelay: r1_relay_6
+
+# Периодическая страховка от потерянной команды idle_action или рассинхронизации.
+# Инверсия: если климат не греет, соответствующее реле должно быть ON.
+# Сверяем фактическое состояние реле (опрос Modbus), не отправляем команды при offline.
+interval:
+  - interval: 5min
+    then:
+      - if:
+          condition:
+            lambda: return id(r1_online).state && id(c_living_room_table).action != climate::CLIMATE_ACTION_HEATING && !id(r1_relay_1).state;
+          then:
+            - switch.turn_on: r1_relay_1
+      - if:
+          condition:
+            lambda: return id(r1_online).state && id(c_bathroom).action != climate::CLIMATE_ACTION_HEATING && !id(r1_relay_2).state;
+          then:
+            - switch.turn_on: r1_relay_2
+      - if:
+          condition:
+            lambda: return id(r1_online).state && id(c_guest_room).action != climate::CLIMATE_ACTION_HEATING && !id(r1_relay_3).state;
+          then:
+            - switch.turn_on: r1_relay_3
+      - if:
+          condition:
+            lambda: return id(r1_online).state && id(c_bedroom).action != climate::CLIMATE_ACTION_HEATING && !id(r1_relay_4).state;
+          then:
+            - switch.turn_on: r1_relay_4
+      - if:
+          condition:
+            lambda: return id(r1_online).state && id(c_childrens_room).action != climate::CLIMATE_ACTION_HEATING && !id(r1_relay_5).state;
+          then:
+            - switch.turn_on: r1_relay_5
+      - if:
+          condition:
+            lambda: return id(r1_online).state && id(c_hall).action != climate::CLIMATE_ACTION_HEATING && !id(r1_relay_6).state;
+          then:
+            - switch.turn_on: r1_relay_6
