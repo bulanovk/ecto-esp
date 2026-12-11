@@ -41,12 +41,16 @@ esphome:
   devices:
     - id: r1_relay_device
       name: "R1 Relay 10ch"
+      relation: via
     - id: dtsu666_device
       name: "DTSU666 Meter"
+      relation: via
     - id: b1_boiler_device
       name: "B1 Boiler Adapter"
+      relation: via
     - id: b2_boiler_device
       name: "B2 Boiler Adapter"
+      relation: via
 
 esp32:
   board: esp32dev
